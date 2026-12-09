@@ -1,5 +1,3 @@
-"""Фікстури pytest для роботи як із зовнішнім сервером (CI), так і автономно локально."""
-
 from __future__ import annotations
 
 import os
@@ -18,7 +16,6 @@ TEST_ACCOUNTS: dict[str, str] = {
 
 
 def obtain_token(base_url: str, username: str, ttl_seconds: int = 3600) -> str:
-    """Отримує свіжий Bearer-токен для навчального облікового запису."""
     response = requests.post(
         f"{base_url}/api/auth/login",
         json={
@@ -34,7 +31,6 @@ def obtain_token(base_url: str, username: str, ttl_seconds: int = 3600) -> str:
 
 @pytest.fixture(scope="session")
 def server_base_url() -> Generator[str, None, None]:
-    """Використовує зовнішній BASE_URL (у CI) або піднімає локальний сервер у потоці."""
     external_url = os.environ.get("BASE_URL")
     if external_url:
         base_url = external_url.rstrip("/")
@@ -53,7 +49,6 @@ def server_base_url() -> Generator[str, None, None]:
 
 @pytest.fixture()
 def base_url(server_base_url: str) -> str:
-    """Скидає стан сховища перед кожним тестом для повної повторюваності."""
     reset_resp = requests.post(f"{server_base_url}/api/reset", timeout=5)
     assert reset_resp.status_code == 200
     return server_base_url
@@ -61,7 +56,6 @@ def base_url(server_base_url: str) -> str:
 
 @pytest.fixture()
 def tokens(base_url: str) -> dict[str, str]:
-    """Повертає актуальні токени користувачів А, Б та адміністратора."""
     return {
         "user_a": obtain_token(base_url, "user_a"),
         "user_b": obtain_token(base_url, "user_b"),

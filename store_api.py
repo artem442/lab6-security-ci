@@ -1,10 +1,3 @@
-"""Контрольований навчальний REST API інтернет-магазину для лабораторної роботи № 6.
-
-Моделює автентифікацію Bearer-токенами, рольове й об'єктне розмежування доступу
-(RBAC та захист від IDOR), фільтрацію чутливих полів, обмеження частоти запитів,
-ідемпотентне створення замовлень і контрольовані мережеві збої (тайм-аути, 503).
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -57,7 +50,6 @@ INITIAL_PRODUCTS: list[dict[str, Any]] = [
     },
 ]
 
-# Навчальні облікові дані тестового стенду (лише для локального / CI-тестування).
 TEST_USERS_SEED: list[dict[str, Any]] = [
     {
         "id": 1,
@@ -135,7 +127,6 @@ REQUEST_MAX_AGE_SEC = 300
 
 
 class APIError(Exception):
-    """Структурована помилка API без витоку внутрішніх деталей реалізації."""
 
     def __init__(
         self,
@@ -192,7 +183,6 @@ def _is_strict_int(value: Any) -> bool:
 
 
 class StoreState:
-    """Потокобезпечний стан навчального інтернет-магазину."""
 
     def __init__(self) -> None:
         self._lock = threading.RLock()
@@ -303,7 +293,6 @@ class StoreState:
 
     @staticmethod
     def serialize_profile(user: dict[str, Any]) -> dict[str, Any]:
-        """Повертає лише безпечні публічні поля профілю (whitelist)."""
         return {
             "id": user["id"],
             "username": user["username"],
@@ -314,7 +303,6 @@ class StoreState:
 
     @staticmethod
     def serialize_order(order: dict[str, Any]) -> dict[str, Any]:
-        """Повертає лише публічні поля замовлення без службових прапорців."""
         return {
             "id": order["id"],
             "owner_id": order["owner_id"],
@@ -466,7 +454,6 @@ class StoreState:
         payload_hash = hashlib.sha256(canonical_payload.encode("utf-8")).hexdigest()
 
         with self._lock:
-            # Симуляція тимчасових мережевих/серверних збоїв перед фіксацією операції.
             if simulate_failures > 0 and idempotency_key:
                 fail_key = f"order:{user['id']}:{idempotency_key}"
                 seen = self.flaky_counters.get(fail_key, 0) + 1
@@ -639,7 +626,6 @@ class StoreRequestHandler(BaseHTTPRequestHandler):
         try:
             self.wfile.write(body)
         except BrokenPipeError:
-            # Клієнт міг закрити з'єднання через тайм-аут — це очікувана поведінка.
             pass
 
     def _read_json_body(self) -> dict[str, Any]:

@@ -1,5 +1,3 @@
-"""Перевірки стійкості до мережевих помилок, тайм-аутів і повторних запитів (завдання 5–6)."""
-
 from __future__ import annotations
 
 import time
@@ -21,7 +19,6 @@ def _request_with_retry(
     timeout: float = 2.0,
     **kwargs,
 ) -> tuple[requests.Response, int]:
-    """Виконує запит із контрольованими повторами у разі тимчасових помилок 502/503/504."""
     attempts = 0
     last_response: requests.Response | None = None
     for attempts in range(1, max_attempts + 1):
@@ -36,11 +33,7 @@ def _request_with_retry(
     return last_response, attempts
 
 
-# --- Завдання 5. Перевірка тайм-аутів ---
-
-
 def test_products_request_has_timeout(base_url: str) -> None:
-    """Базова перевірка запиту до каталогу з явним обмеженням часу очікування."""
     try:
         response = requests.get(f"{base_url}/api/products", timeout=3)
         assert response.status_code < 500
@@ -50,7 +43,6 @@ def test_products_request_has_timeout(base_url: str) -> None:
 
 
 def test_controlled_delay_triggers_client_timeout(base_url: str) -> None:
-    """Контрольована затримка сервера (1.5 с) перехоплюється клієнтським timeout=0.3 с."""
     started = time.monotonic()
     with pytest.raises(requests.exceptions.Timeout):
         requests.get(f"{base_url}/api/test/delay", params={"seconds": "1.5"}, timeout=0.3)
@@ -59,7 +51,6 @@ def test_controlled_delay_triggers_client_timeout(base_url: str) -> None:
 
 
 def test_controlled_delay_within_timeout_succeeds(base_url: str) -> None:
-    """Якщо відповідь вкладається в тайм-аут, запит завершується успішно."""
     response = requests.get(
         f"{base_url}/api/test/delay",
         params={"seconds": "0.1"},
@@ -69,14 +60,10 @@ def test_controlled_delay_within_timeout_succeeds(base_url: str) -> None:
     assert response.json()["status"] == "completed"
 
 
-# --- Завдання 6. Повторні запити, ідемпотентність і тимчасова недоступність ---
-
-
 def test_duplicate_order_request_does_not_create_duplicate(
     base_url: str,
     tokens: dict[str, str],
 ) -> None:
-    """Повторний POST /api/orders із тим самим Idempotency-Key не дублює замовлення й списання."""
     products_before = {
         p["id"]: p["stock"]
         for p in requests.get(f"{base_url}/api/products", timeout=5).json()["products"]
@@ -127,7 +114,6 @@ def test_idempotency_key_conflict_with_different_payload(
     base_url: str,
     tokens: dict[str, str],
 ) -> None:
-    """Повторне використання ключа ідемпотентності з іншим складом замовлення відхиляється."""
     idem_key = f"order-conflict-{uuid.uuid4().hex}"
     headers = {
         **_auth_header(tokens["user_a"]),
@@ -159,7 +145,6 @@ def test_idempotency_key_conflict_with_different_payload(
 
 
 def test_transient_503_recovery_with_bounded_retries(base_url: str) -> None:
-    """Клієнт відновлюється після двох тимчасових відповідей 503 Service Unavailable."""
     key = f"flaky-{uuid.uuid4().hex}"
     response, attempts = _request_with_retry(
         "GET",
@@ -176,7 +161,6 @@ def test_idempotent_order_survives_transient_503_without_duplication(
     base_url: str,
     tokens: dict[str, str],
 ) -> None:
-    """Повторне надсилання замовлення після двох 503 створює рівно одне замовлення."""
     idem_key = f"flaky-order-{uuid.uuid4().hex}"
     headers = {
         **_auth_header(tokens["user_a"]),
@@ -198,7 +182,6 @@ def test_idempotent_order_survives_transient_503_without_duplication(
     assert created_resp.status_code == 201
     assert attempts == 3
 
-    # Додатковий повтор після успіху має повернути те саме замовлення без дублювання.
     replay_resp = requests.post(
         f"{base_url}/api/orders",
         headers=headers,
@@ -211,7 +194,6 @@ def test_idempotent_order_survives_transient_503_without_duplication(
 
 
 def test_retry_stops_cleanly_on_persistent_503(base_url: str) -> None:
-    """Якщо сервер залишається недоступним довше за ліміт спроб, клієнт коректно зупиняється."""
     key = f"outage-{uuid.uuid4().hex}"
     response, attempts = _request_with_retry(
         "GET",

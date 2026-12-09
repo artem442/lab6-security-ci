@@ -1,13 +1,3 @@
-"""Автоматизовані перевірки безпеки веб-API інтернет-магазину (завдання 2–4).
-
-Охоплює:
-- перевірку автентифікації (без токена, невалідний, прострочений, коректний токен);
-- рольове розмежування прав доступу (customer проти admin);
-- перевірку захисту від IDOR на читання та зміну чужих замовлень;
-- контроль відсутності витоку конфіденційних полів у відповідях API;
-- обробку пошкоджених і прострочених запитів та обмеження частоти логіну.
-"""
-
 from __future__ import annotations
 
 import time
@@ -34,9 +24,6 @@ FORBIDDEN_SENSITIVE_FIELDS = {
 
 def _auth_header(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
-
-
-# --- Завдання 2. Автентифікація та рольова авторизація ---
 
 
 def test_protected_endpoint_without_token(base_url: str) -> None:
@@ -112,9 +99,6 @@ def test_admin_can_access_admin_endpoint(base_url: str, tokens: dict[str, str]) 
     assert {1001, 1002}.issubset(order_ids)
 
 
-# --- Завдання 3. Розмежування прав доступу та захист від IDOR ---
-
-
 def test_user_a_can_read_own_order(base_url: str, tokens: dict[str, str]) -> None:
     response = requests.get(
         f"{base_url}/api/orders/1001",
@@ -166,7 +150,6 @@ def test_user_b_cannot_modify_another_users_order(
     )
     assert attack.status_code in (403, 404)
 
-    # Переконуємося, що дані замовлення користувача А залишилися без змін.
     verify = requests.get(
         f"{base_url}/api/orders/1001",
         headers=_auth_header(tokens["user_a"]),
@@ -191,9 +174,6 @@ def test_orders_list_exposes_only_current_users_orders(
     orders = response.json()["orders"]
     assert all(order["owner_username"] == "user_a" for order in orders)
     assert all(order["id"] != 1002 for order in orders)
-
-
-# --- Завдання 4. Перевірка витоку конфіденційних даних ---
 
 
 def test_profile_response_does_not_expose_sensitive_fields(
@@ -252,9 +232,6 @@ def test_error_responses_do_not_leak_internal_details(
         assert "traceback" not in lowered
         assert "password_hash" not in lowered
         assert "store_api.py" not in lowered
-
-
-# --- Додаткові перевірки: некоректні/прострочені запити та Rate Limiting ---
 
 
 def test_malformed_json_rejected_safely(
