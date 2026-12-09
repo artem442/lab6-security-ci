@@ -1,0 +1,49 @@
+name: Automated Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Start local test API server
+        run: |
+          python store_api.py --host 127.0.0.1 --port 8000 --quiet &
+          echo $! > server.pid
+          for i in $(seq 1 20); do
+            if python -c "import requests; r = requests.get('http://127.0.0.1:8000/api/health', timeout=2); assert r.status_code == 200" 2>/dev/null; then
+              echo "Store API is ready"
+              exit 0
+            fi
+            sleep 0.25
+          done
+          echo "Store API failed to start"
+          exit 1
+
+      - name: Run tests
+        env:
+          BASE_URL: http://127.0.0.1:8000
+        run: python -m pytest -v
+
+      - name: Stop local test API server
+        if: always()
+        run: |
+          if [ -f server.pid ]; then
+            kill "$(cat server.pid)" 2>/dev/null || true
+          fi
